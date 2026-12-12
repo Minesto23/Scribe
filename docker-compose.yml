@@ -1,0 +1,48 @@
+services:
+  ollama:
+    image: ollama/ollama:latest
+    container_name: scribe-ollama
+    restart: unless-stopped
+    volumes:
+      - ollama_data:/root/.ollama
+    ports:
+      - "127.0.0.1:11434:11434"
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+  scribe:
+    build: .
+    container_name: scribe-daemon
+    restart: unless-stopped
+    depends_on:
+      - ollama
+    environment:
+      - HF_HUB_OFFLINE=1
+      - XDG_CONFIG_HOME=/config
+      - XDG_DATA_HOME=/state/data
+      - XDG_STATE_HOME=/state/logs
+      - XDG_RUNTIME_DIR=/run/scribe
+    volumes:
+      - ./config:/config:ro
+      - ./data/inbox:/data/inbox
+      - ./data/output:/data/output
+      - ./data/archive:/data/archive
+      - scribe_state:/state
+      - whisper_cache:/root/.cache/huggingface
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+volumes:
+  ollama_data:
+  scribe_state:
+  whisper_cache:

@@ -1,0 +1,15 @@
+[Unit]
+Description=Scribe Local Audio/Video Transcription & Subtitle Daemon
+After=network.target
+
+[Service]
+Type=simple
+Environment=HF_HUB_OFFLINE=1
+ExecStart=%h/.local/bin/scribe daemon
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=on-failure
+RestartSec=5
+UMask=0027
+
+[Install]
+WantedBy=default.target
