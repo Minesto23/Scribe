@@ -29,7 +29,11 @@ inbox/* -> watcher -> SQLite queue -> workers (ffmpeg / faster-whisper / Ollama)
 - `mkvmerge` (optional — only if you enable MKV muxing)
 - 8 GB RAM minimum on CPU; an NVIDIA GPU with 6+ GB VRAM is recommended for `large-v3`
 
-## Install
+## Install or run with Docker
+
+You can either install Scribe locally with Python or run everything (including `ffmpeg`, `mkvmerge`, and `Ollama`) inside Docker without installing dependencies on your host.
+
+### Option 1: Local Python install
 
 ```bash
 git clone https://github.com/Minesto23/Scribe.git
@@ -53,7 +57,61 @@ You can also run it straight from the repo without installing:
 PYTHONPATH=src python3 -m scribe --help
 ```
 
-## Setup
+### Option 2: Run with Docker
+
+Docker Compose spins up both Scribe and a local Ollama container using [`config/config.docker.toml`](config/config.docker.toml):
+
+```bash
+git clone https://github.com/Minesto23/Scribe.git
+cd Scribe
+
+# 1. Create the mounted folders
+mkdir -p data/inbox data/output data/archive data/vault
+
+# 2. Build and start Scribe + Ollama
+docker compose up -d --build
+
+# 3. Pull your Whisper and Ollama models into the persistent volumes (one-time)
+docker compose run --rm -e HF_HUB_OFFLINE=0 scribe models pull large-v3
+docker compose exec ollama ollama pull llama3.1:8b
+```
+
+Once it's up, drop files into `data/inbox/voice/`, `data/inbox/video/`, `data/inbox/srt_to_md/`, or `data/inbox/md_to_srt/`.
+
+Everyday Docker commands:
+
+```bash
+# Check daemon status, queue, or diagnostics
+docker compose exec scribe scribe status
+docker compose exec scribe scribe queue
+docker compose exec scribe scribe doctor
+
+# Open the interactive TUI attached to the container daemon
+docker compose exec -it scribe scribe tui
+
+# Tail logs / stop containers
+docker compose logs -f scribe
+docker compose down
+```
+
+**No NVIDIA GPU?** Remove the `deploy:` blocks from [`docker-compose.yml`](docker-compose.yml) and set `device = "cpu"` and `compute_type = "int8"` in [`config/config.docker.toml`](config/config.docker.toml).
+
+**One-shot `docker run` (without Compose):**
+
+```bash
+docker build -t scribe .
+
+# Convert subtitles
+docker run --rm -v "$PWD:/work" scribe convert /work/movie.srt -o /work/movie.md
+
+# Process a single file without Ollama
+docker run --rm --gpus all \
+  -v "$PWD:/work" \
+  -v scribe_whisper_cache:/root/.cache/huggingface \
+  scribe run /work/note.m4a --mode voice --no-llm --out /work
+```
+
+## Local setup (Python install)
 
 Create the default config (`~/.config/scribe/config.toml`) and summarization prompt (`~/.config/scribe/prompts/voice.md`):
 
@@ -232,9 +290,9 @@ animations = "full"              # full, reduced, off
 
 Run `scribe config check` after editing to catch typos or invalid values.
 
-## Running in the background
+## Running as a background service (systemd)
 
-### systemd (user service)
+If you installed locally on Linux and want Scribe to start on login:
 
 ```bash
 mkdir -p ~/.config/systemd/user
@@ -243,60 +301,7 @@ systemctl --user daemon-reload
 systemctl --user enable --now scribe.service
 ```
 
-### Docker Compose
-
-This spins up both Scribe and a local Ollama container using [`config/config.docker.toml`](config/config.docker.toml):
-
-```bash
-# 1. Create the mounted folders
-mkdir -p data/inbox data/output data/archive data/vault
-
-# 2. Build and start the containers
-docker compose up -d --build
-
-# 3. Pull your Whisper and Ollama models into the persistent volumes (one-time)
-docker compose run --rm -e HF_HUB_OFFLINE=0 scribe models pull large-v3
-docker compose exec ollama ollama pull llama3.1:8b
-```
-
-Once running, drop files into `data/inbox/voice/`, `data/inbox/video/`, `data/inbox/srt_to_md/`, or `data/inbox/md_to_srt/`.
-
-Useful Docker commands:
-
-```bash
-# Check daemon status, queue, or diagnostics
-docker compose exec scribe scribe status
-docker compose exec scribe scribe queue
-docker compose exec scribe scribe doctor
-
-# Open the interactive TUI attached to the running container daemon
-docker compose exec -it scribe scribe tui
-
-# Tail daemon logs
-docker compose logs -f scribe
-
-# Stop everything
-docker compose down
-```
-
-**No NVIDIA GPU?** Open [`docker-compose.yml`](docker-compose.yml) and remove the `deploy:` blocks under `ollama` and `scribe`, and set `device = "cpu"` / `compute_type = "int8"` in [`config/config.docker.toml`](config/config.docker.toml).
-
-### Standalone Docker (one-shot CLI)
-
-If you just want to build the image and run a single command without Compose:
-
-```bash
-docker build -t scribe .
-
-# Convert subtitles
-docker run --rm -v "$PWD:/work" scribe convert /work/movie.srt -o /work/movie.md
-
-# Process a single file without Ollama
-docker run --rm --gpus all \
-  -v "$PWD:/work" \
-  -v scribe_whisper_cache:/root/.cache/huggingface \
-  scribe run /work/note.m4a --mode voice --no-llm --out /work
-```
+*(If you're using Docker, `docker compose up -d` already runs Scribe in the background with `restart: unless-stopped`.)*
 
 ## Good to know
 
