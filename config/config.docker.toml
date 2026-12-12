@@ -1,0 +1,60 @@
+[paths]
+inbox = "/data/inbox"
+output = "/data/output"
+archive = "/data/archive"
+vault = "/data/vault"
+
+[watch]
+stable_seconds = 5
+poll_fallback = true
+archive_on_success = true
+
+[whisper]
+model = "large-v3"
+device = "auto"
+compute_type = "int8_float16"
+vad_filter = true
+language = "auto"
+idle_unload_seconds = 300
+
+[llm]
+endpoint = "http://ollama:11434"
+model = "llama3.1:8b"
+timeout_seconds = 300
+context_token_budget = 6000
+prompt_template = "/config/scribe/prompts/voice.md"
+include_raw_transcript = true
+
+[subtitles]
+max_chars_per_line = 42
+max_lines = 2
+max_cps = 20
+min_duration_seconds = 1.0
+max_duration_seconds = 7.0
+min_gap_ms = 80
+translate_to = ""
+line_ending = "lf"
+emit_script_md = false
+mux_mkv = false
+drop_hallucinations = true
+
+[concurrency]
+gpu_jobs = 1
+llm_jobs = 1
+cpu_jobs = 2
+vram_budget_mb = 6000
+
+[tui]
+theme = "catppuccin-mocha"
+nerd_font = true
+animations = "full"
+animation_fps = 30
+startup_splash = false
+
+[logging]
+level = "INFO"
+log_transcript_content = false
+
+[metrics]
+prometheus_enabled = false
+ipc_rate_hz = 2.0

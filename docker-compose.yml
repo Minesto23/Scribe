@@ -7,6 +7,7 @@ services:
       - ollama_data:/root/.ollama
     ports:
       - "127.0.0.1:11434:11434"
+    # Remove the `deploy` block below if running on CPU only
     deploy:
       resources:
         reservations:
@@ -28,12 +29,15 @@ services:
       - XDG_STATE_HOME=/state/logs
       - XDG_RUNTIME_DIR=/run/scribe
     volumes:
-      - ./config:/config:ro
+      - ./config/config.docker.toml:/config/scribe/config.toml:ro
+      - ./config/prompts:/config/scribe/prompts:ro
       - ./data/inbox:/data/inbox
       - ./data/output:/data/output
       - ./data/archive:/data/archive
+      - ./data/vault:/data/vault
       - scribe_state:/state
       - whisper_cache:/root/.cache/huggingface
+    # Remove the `deploy` block below if running on CPU only
     deploy:
       resources:
         reservations:
